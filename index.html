@@ -1,0 +1,2321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070a10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffb340'/%3E%3Cpath d='M32 12l14 8v16l-14 8-14-8V20z' fill='%23101824'/%3E%3Cpath d='M32 12l14 8-14 8-14-8z' fill='%23ffd98a'/%3E%3C/svg%3E">
+<title>Rubik's Cube — 3D Studio</title>
+<style>
+  :root{
+    --bg:#05070b;
+    --text:#eef2f9;
+    --muted:rgba(238,242,249,.52);
+    --muted-2:rgba(238,242,249,.34);
+    --stroke:rgba(255,255,255,.085);
+    --stroke-2:rgba(255,255,255,.16);
+    --glass:rgba(13,18,27,.74);
+    --glass-2:rgba(16,22,33,.9);
+    --accent:#ffb340;
+    --accent-2:#f59e0b;
+    --accent-soft:rgba(255,179,64,.14);
+    --green:#4ade80;
+    --cyan:#22d3ee;
+    --panel-w:322px;
+    --r-lg:20px;
+    --r-md:12px;
+    --r-sm:9px;
+    --font:"Inter","SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+    --shadow:0 24px 64px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.055);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;}
+  body{
+    font-family:var(--font);color:var(--text);background:var(--bg);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  button,select,input{font:inherit;color:inherit;}
+  button{border:0;background:none;cursor:pointer;}
+  :focus-visible{outline:2px solid rgba(255,179,64,.72);outline-offset:2px;}
+
+  /* ---------- backdrop ---------- */
+  #scene{position:fixed;inset:0;z-index:0;}
+  #scene canvas{display:block;touch-action:none;cursor:grab;}
+  #scene canvas:active{cursor:grabbing;}
+  #backdrop{
+    position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(1100px 720px at 42% 30%, rgba(64,86,124,.42), transparent 62%),
+      radial-gradient(900px 640px at 82% 78%, rgba(22,58,66,.30), transparent 62%),
+      radial-gradient(1000px 820px at 8% 104%, rgba(74,45,20,.24), transparent 60%),
+      linear-gradient(158deg,#0b1019 0%,#070a10 48%,#04060a 100%);
+  }
+  #vignette{
+    position:fixed;inset:0;z-index:2;pointer-events:none;
+    background:
+      radial-gradient(130% 100% at 50% 44%, transparent 48%, rgba(0,0,0,.36) 78%, rgba(0,0,0,.62) 100%),
+      linear-gradient(to bottom, rgba(3,5,9,.30), transparent 18%, transparent 78%, rgba(3,5,9,.46));
+  }
+  #grain{
+    position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.032;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- brand ---------- */
+  #brand{
+    position:fixed;top:22px;left:26px;z-index:12;pointer-events:none;
+    display:flex;flex-direction:column;gap:14px;
+    animation:fadeDown .7s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .brandRow{display:flex;align-items:center;gap:12px;}
+  .logo{
+    width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+    background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.025));
+    border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 8px 22px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .logo svg{display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));}
+  h1{
+    font-size:13px;font-weight:750;letter-spacing:.19em;text-transform:uppercase;
+    line-height:1.1;color:#f4f7fc;
+  }
+  .subline{
+    margin-top:5px;font-size:11.5px;color:var(--muted);letter-spacing:.015em;
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  }
+  .subline b{color:rgba(255,214,146,.95);font-weight:650;}
+  .subline .sep{width:2px;height:2px;border-radius:2px;background:rgba(255,255,255,.28);}
+  #stats{display:flex;gap:8px;flex-wrap:wrap;}
+  .stat{
+    min-width:86px;padding:8px 12px 9px;border-radius:12px;
+    background:rgba(12,17,26,.66);border:1px solid var(--stroke);
+    backdrop-filter:blur(16px) saturate(130%);-webkit-backdrop-filter:blur(16px) saturate(130%);
+    box-shadow:0 10px 28px rgba(0,0,0,.28);
+  }
+  .stat .k{font-size:9px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2);}
+  .stat .v{margin-top:3px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;}
+  .stat .v.state{font-size:12.5px;padding-top:2.5px;}
+  .stat .v[data-tone="green"]{color:var(--green);}
+  .stat .v[data-tone="amber"]{color:#ffd98a;}
+
+  /* ---------- panel ---------- */
+  #panel{
+    position:fixed;top:20px;right:20px;z-index:20;width:var(--panel-w);
+    max-height:calc(100dvh - 40px);display:flex;flex-direction:column;
+    border-radius:var(--r-lg);border:1px solid var(--stroke);
+    background:linear-gradient(180deg,rgba(19,25,37,.88) 0%,rgba(10,14,21,.90) 100%);
+    box-shadow:var(--shadow);
+    backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);
+    transform-origin:top right;
+    transition:opacity .28s ease, transform .32s cubic-bezier(.2,.7,.2,1), visibility .28s;
+    animation:fadeDown .7s .06s cubic-bezier(.2,.7,.2,1) backwards;
+  }
+  #panel:not(.open){opacity:0;visibility:hidden;pointer-events:none;transform:translateX(18px) scale(.975);}
+  #panel.collapsed .panelBody{display:none;}
+  .panelHead{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 14px 12px 16px;border-bottom:1px solid rgba(255,255,255,.06);
+    flex:0 0 auto;
+  }
+  .panelTitle{
+    display:flex;align-items:center;gap:8px;
+    font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);
+  }
+  .panelTitle .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px rgba(255,179,64,.9);}
+  .iconBtn{
+    width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted);
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);
+    transition:background .16s,color .16s,transform .16s;
+  }
+  .iconBtn:hover{background:rgba(255,255,255,.11);color:var(--text);}
+  .iconBtn svg{width:14px;height:14px;display:block;}
+  .panelBody{
+    flex:1 1 auto;min-height:0;
+    overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 16px;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;
+  }
+  .panelBody::-webkit-scrollbar{width:6px;}
+  .panelBody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:3px;}
+  .panelBody::-webkit-scrollbar-track{background:transparent;}
+
+  .section{padding-top:14px;}
+  .section + .section{border-top:1px solid rgba(255,255,255,.055);margin-top:15px;}
+  .labelRow{
+    display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px;
+  }
+  .labelRow .label{
+    font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--muted-2);
+  }
+  .labelRow .aux{font-size:10.5px;color:var(--muted-2);font-variant-numeric:tabular-nums;letter-spacing:.03em;}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    height:38px;padding:0 12px;border-radius:10px;font-size:12.5px;font-weight:650;
+    color:var(--text);background:rgba(255,255,255,.062);
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+    transition:background .16s,border-color .16s,transform .09s,opacity .16s;
+    white-space:nowrap;user-select:none;
+  }
+  .btn:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.16);}
+  .btn:active{transform:scale(.975);}
+  .btn:disabled{opacity:.32;cursor:default;transform:none;}
+  .btn.primary{
+    background:linear-gradient(180deg,#ffc466 0%,#f7a72c 48%,#ef8f0d 100%);
+    border-color:rgba(255,206,128,.5);color:#231604;font-weight:800;
+    box-shadow:0 8px 22px rgba(245,158,11,.22), inset 0 1px 0 rgba(255,255,255,.45);
+    text-shadow:0 1px 0 rgba(255,255,255,.22);
+  }
+  .btn.primary:hover{background:linear-gradient(180deg,#ffd07c 0%,#ffb340 50%,#f59b17 100%);}
+  .btn .kbd{font-size:9px;font-weight:700;padding:1px 4px;border-radius:3px;background:rgba(0,0,0,.18);color:rgba(0,0,0,.6);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+  .grid3{display:grid;grid-template-columns:1.15fr .9fr .9fr;gap:7px;}
+  .rotBtn{font-size:17px;font-weight:600;height:40px;gap:8px;}
+  .rotBtn span{font-size:11.5px;font-weight:650;letter-spacing:.02em;color:var(--muted);}
+  .rotBtn:hover span{color:var(--text);}
+
+  select{
+    width:100%;height:38px;padding:0 34px 0 11px;border-radius:10px;font-size:12.5px;font-weight:600;
+    color:var(--text);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+    appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238ea0b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center;
+    transition:background-color .16s,border-color .16s;
+  }
+  select:hover{background-color:rgba(255,255,255,.1);}
+  select option{background:#10151f;color:#eef2f9;}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px;}
+  .chip{
+    height:31px;border-radius:8px;font-size:11px;font-weight:700;color:var(--muted);
+    background:rgba(255,255,255,.042);border:1px solid rgba(255,255,255,.075);
+    transition:all .16s;letter-spacing:.02em;
+  }
+  .chip:hover{background:rgba(255,255,255,.09);color:var(--text);}
+  .chip.on{background:var(--accent-soft);border-color:rgba(255,179,64,.34);color:#ffcf85;box-shadow:0 0 0 1px rgba(255,179,64,.08) inset;}
+
+  .seg{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:11px;
+    background:rgba(255,255,255,.038);border:1px solid rgba(255,255,255,.065);
+  }
+  .seg button{
+    height:31px;border-radius:8px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);
+    transition:background .16s,color .16s,box-shadow .16s;
+  }
+  .seg button:hover{color:var(--text);background:rgba(255,255,255,.05);}
+  .seg button.on{
+    color:#ffcf85;background:rgba(255,179,64,.13);
+    box-shadow:inset 0 0 0 1px rgba(255,179,64,.26), 0 2px 8px rgba(0,0,0,.2);
+  }
+
+  .sliderRow{display:flex;align-items:baseline;gap:6px;margin:12px 0 5px;}
+  .sliderRow .name{font-size:11.5px;color:var(--muted);margin-right:auto;}
+  .sliderRow .val{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums;color:#ffd18a;}
+  .sliderRow .max{font-size:11px;color:var(--muted-2);font-variant-numeric:tabular-nums;}
+  input[type=range]{
+    --fill:100%;width:100%;height:20px;margin:0;background:transparent;
+    -webkit-appearance:none;appearance:none;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:2px;
+    background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--fill),rgba(255,255,255,.12) var(--fill),rgba(255,255,255,.12) 100%);
+  }
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.12);}
+  input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent);}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;margin-top:-5.5px;border-radius:50%;
+    background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 0 3px rgba(255,179,64,.18);
+    transition:box-shadow .16s,transform .16s;
+  }
+  input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 2px 10px rgba(0,0,0,.6),0 0 0 5px rgba(255,179,64,.22);}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.55);}
+
+  .faceGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+  .faceBtn{
+    position:relative;height:38px;border-radius:9px;font-size:13px;font-weight:800;letter-spacing:.02em;
+    color:#fff;border:1px solid rgba(255,255,255,.14);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px rgba(0,0,0,.25);
+    transition:transform .1s,filter .16s,box-shadow .16s;
+  }
+  .faceBtn:hover{filter:brightness(1.12) saturate(1.03);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 7px 16px rgba(0,0,0,.32);}
+  .faceBtn:active{transform:scale(.96);}
+  .faceBtn::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 55%,rgba(0,0,0,.22));
+    pointer-events:none;
+  }
+  .faceBtn[data-face="U"]{background:linear-gradient(180deg,#fbfcfd,#dfe3e8);color:#141820;}
+  .faceBtn[data-face="D"]{background:linear-gradient(180deg,#ffe14d,#e8bd00);color:#1d1700;}
+  .faceBtn[data-face="F"]{background:linear-gradient(180deg,#00b657,#007d3a);}
+  .faceBtn[data-face="B"]{background:linear-gradient(180deg,#1f6ce0,#003f96);}
+  .faceBtn[data-face="R"]{background:linear-gradient(180deg,#dd2b48,#96142c);}
+  .faceBtn[data-face="L"]{background:linear-gradient(180deg,#ff7a29,#d84500);}
+
+  details.help{border-top:none;}
+  details.help summary{
+    list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+    font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--muted-2);
+    padding:2px 0;
+  }
+  details.help summary::-webkit-details-marker{display:none;}
+  details.help summary::after{
+    content:"";width:6px;height:6px;border-right:1.5px solid var(--muted-2);border-bottom:1.5px solid var(--muted-2);
+    transform:rotate(45deg);transition:transform .2s;margin-right:2px;
+  }
+  details.help[open] summary::after{transform:rotate(-135deg);}
+  .helpList{list-style:none;margin-top:10px;display:flex;flex-direction:column;gap:7px;}
+  .helpList li{display:flex;gap:8px;font-size:11.5px;line-height:1.45;color:var(--muted);}
+  .helpList li svg{flex:0 0 auto;width:13px;height:13px;margin-top:1px;opacity:.6;}
+  .helpList b{color:rgba(238,242,249,.82);font-weight:650;}
+  kbd{
+    display:inline-block;min-width:17px;text-align:center;padding:1px 4px;border-radius:4px;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;
+    font-family:inherit;font-size:9.5px;font-weight:650;color:rgba(238,242,249,.8);
+  }
+  .note{font-size:10.5px;line-height:1.5;color:var(--muted-2);margin-top:9px;}
+
+  /* ---------- bottom dock ---------- */
+  #dock{
+    position:fixed;left:50%;bottom:22px;z-index:18;transform:translateX(-50%);
+    display:flex;align-items:center;gap:5px;padding:6px;
+    border-radius:16px;border:1px solid var(--stroke);
+    background:rgba(11,16,24,.78);
+    backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+    box-shadow:0 16px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    transition:opacity .25s,transform .25s;
+    animation:fadeUp .7s .12s cubic-bezier(.2,.7,.2,1) backwards;
+  }
+  .dockBtn{
+    width:44px;height:44px;border-radius:11px;display:grid;place-items:center;
+    font-size:21px;line-height:1;color:#1f1505;
+    background:linear-gradient(180deg,#ffc466,#f0a021);
+    border:1px solid rgba(255,206,128,.45);
+    box-shadow:0 6px 16px rgba(245,158,11,.2), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:filter .16s,transform .09s;
+  }
+  .dockBtn:hover{filter:brightness(1.08);}
+  .dockBtn:active{transform:scale(.95);}
+  .dockMeta{display:flex;align-items:center;gap:9px;padding:0 7px;}
+  .dockAxis{display:flex;gap:2px;padding:2px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);}
+  .dockAxis button{
+    width:23px;height:25px;border-radius:6px;font-size:10px;font-weight:750;letter-spacing:.02em;color:var(--muted);
+    transition:all .14s;
+  }
+  .dockAxis button:hover{color:var(--text);}
+  .dockAxis button.on{background:rgba(255,179,64,.15);color:#ffcf85;box-shadow:inset 0 0 0 1px rgba(255,179,64,.22);}
+  .dockLayer{display:flex;flex-direction:column;gap:1px;min-width:70px;}
+  .dockLayer .k{font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2);font-weight:700;}
+  .dockLayer .v{font-size:11.5px;font-weight:650;color:rgba(238,242,249,.86);font-variant-numeric:tabular-nums;white-space:nowrap;}
+
+  /* ---------- gizmo + hint ---------- */
+  #gizmoWrap{
+    position:fixed;left:26px;bottom:24px;z-index:12;
+    width:118px;height:118px;border-radius:14px;
+    background:rgba(10,15,23,.55);border:1px solid rgba(255,255,255,.06);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 12px 30px rgba(0,0,0,.3);
+    animation:fadeUp .8s .2s cubic-bezier(.2,.7,.2,1) both;
+    transition:opacity .25s;
+  }
+  #gizmo{display:block;width:118px;height:118px;cursor:pointer;}
+  #hint{
+    position:fixed;left:26px;bottom:154px;z-index:12;max-width:250px;
+    font-size:10.5px;line-height:1.55;color:var(--muted-2);
+    animation:fadeUp .9s .3s cubic-bezier(.2,.7,.2,1) both;
+    transition:opacity .4s;pointer-events:none;
+  }
+  #hint b{color:rgba(238,242,249,.58);font-weight:600;}
+
+  #fab{
+    position:fixed;top:22px;right:22px;z-index:21;
+    height:38px;padding:0 14px 0 12px;border-radius:11px;
+    display:flex;align-items:center;gap:7px;
+    font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text);
+    background:rgba(13,18,27,.82);border:1px solid var(--stroke-2);
+    box-shadow:0 12px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.07);
+    backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+    transition:opacity .25s,transform .25s,background .16s;
+  }
+  #fab:hover{background:rgba(22,29,42,.92);}
+  #fab svg{width:14px;height:14px;opacity:.85;}
+  body.panel-open #fab{opacity:0;pointer-events:none;transform:translateY(-6px);}
+
+  /* ---------- solved + loader + fallback ---------- */
+  #solvedBanner{
+    position:fixed;left:50%;top:88px;z-index:30;transform:translate(-50%,-14px) scale(.94);
+    display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:16px;
+    background:linear-gradient(150deg,rgba(23,53,38,.92),rgba(12,28,20,.94));
+    border:1px solid rgba(74,222,128,.28);
+    box-shadow:0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(74,222,128,.08) inset, 0 12px 40px rgba(34,197,94,.12);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    opacity:0;pointer-events:none;visibility:hidden;
+    transition:opacity .3s ease,transform .35s cubic-bezier(.2,.8,.2,1),visibility .3s;
+  }
+  #solvedBanner.show{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1);}
+  .check{
+    width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+    background:radial-gradient(circle at 35% 30%,#86efac,#22c55e 62%,#15803d);
+    box-shadow:0 4px 16px rgba(34,197,94,.4), inset 0 1px 0 rgba(255,255,255,.45);
+    color:#052e12;
+  }
+  .check svg{width:18px;height:18px;}
+  .solvedText .t{font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#dcfce7;}
+  .solvedText .d{font-size:11.5px;color:rgba(220,252,231,.65);margin-top:2px;font-variant-numeric:tabular-nums;}
+
+  #loader{
+    position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+    background:radial-gradient(circle at 50% 42%,#0b1019,#05070b 70%);
+    transition:opacity .45s ease,visibility .45s;
+  }
+  #loader.hidden{opacity:0;visibility:hidden;}
+  .loaderInner{display:flex;flex-direction:column;align-items:center;gap:18px;}
+  .cubeSpinner{width:44px;height:44px;position:relative;transform-style:preserve-3d;animation:spinCube 2.2s cubic-bezier(.6,.1,.4,.9) infinite;}
+  .cubeSpinner i{position:absolute;inset:0;border:1px solid rgba(255,179,64,.35);border-radius:4px;background:rgba(255,179,64,.04);}
+  .cubeSpinner i:nth-child(1){transform:translateZ(22px);}
+  .cubeSpinner i:nth-child(2){transform:rotateY(90deg) translateZ(22px);}
+  .cubeSpinner i:nth-child(3){transform:rotateY(180deg) translateZ(22px);}
+  .cubeSpinner i:nth-child(4){transform:rotateY(-90deg) translateZ(22px);}
+  .cubeSpinner i:nth-child(5){transform:rotateX(90deg) translateZ(22px);}
+  .cubeSpinner i:nth-child(6){transform:rotateX(-90deg) translateZ(22px);}
+  #loaderText{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:650;}
+  #fallback{
+    position:fixed;inset:0;z-index:70;display:none;place-items:center;text-align:center;
+    background:rgba(5,7,11,.96);padding:24px;line-height:1.65;
+  }
+  #fallback.show{display:grid;}
+  #fallback h2{font-size:18px;font-weight:750;margin-bottom:8px;}
+  #fallback p{font-size:13px;color:var(--muted);max-width:420px;}
+
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-10px);}to{opacity:1;transform:none;}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+  @keyframes spinCube{0%{transform:rotateX(-24deg) rotateY(0deg);}100%{transform:rotateX(-24deg) rotateY(360deg);}}
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 980px){
+    #gizmoWrap,#hint{display:none;}
+    #panel{width:304px;}
+  }
+  @media (max-width: 1180px){
+    #brand{top:14px;left:14px;right:70px;gap:10px;}
+    .logo{width:32px;height:32px;border-radius:9px;}
+    .logo svg{width:18px;height:18px;}
+    h1{font-size:11px;letter-spacing:.16em;}
+    .subline{font-size:10px;gap:5px;margin-top:4px;}
+    #stats{gap:5px;margin-top:0;}
+    .stat{min-width:0;padding:5px 9px 6px;border-radius:9px;}
+    .stat .k{font-size:7.5px;letter-spacing:.12em;}
+    .stat .v{font-size:13px;margin-top:1px;}
+    .stat .v.state{font-size:10px;padding-top:2px;}
+    #statTime{min-width:58px;}
+
+    #panel{
+      top:auto;bottom:10px;left:10px;right:10px;width:auto;max-height:64dvh;
+      border-radius:18px;transform-origin:bottom center;
+    }
+    #panel:not(.open){transform:translateY(calc(100% + 24px)) scale(.99);}
+    .panelHead{padding:12px 12px 11px 15px;}
+    .panelBody{padding:0 14px 14px;}
+
+    #dock{
+      bottom:14px;gap:3px;padding:5px;border-radius:14px;
+      max-width:calc(100vw - 20px);
+      animation:none;
+    }
+    .dockBtn{width:40px;height:40px;border-radius:9px;font-size:19px;}
+    .dockMeta{gap:6px;padding:0 3px;}
+    .dockLayer{min-width:58px;}
+    .dockLayer .v{font-size:10.5px;}
+    body.panel-open #dock{opacity:0;pointer-events:none;transform:translate(-50%,12px);}
+
+    #fab{top:14px;right:14px;height:34px;padding:0 11px;font-size:10px;}
+    #solvedBanner{top:auto;bottom:84px;padding:11px 18px 11px 13px;gap:11px;}
+    .check{width:31px;height:31px;}
+    .solvedText .t{font-size:13px;}
+    .solvedText .d{font-size:10.5px;}
+    .grid3{grid-template-columns:1fr 1fr 1fr;}
+    .faceGrid{gap:5px;}
+    .faceBtn{height:36px;}
+    .presets{grid-template-columns:repeat(4,1fr);}
+  }
+  @media (max-width: 380px){
+    .stat .k{display:none;}
+    .stat .v{margin-top:0;}
+    .dockAxis{display:none;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
+  }
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<div id="scene"></div>
+<div id="vignette"></div>
+<div id="grain"></div>
+
+<header id="brand">
+  <div class="brandRow">
+    <div class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2.6 21 7.4v9.2L12 21.4 3 16.6V7.4L12 2.6Z" stroke="#ffb340" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M3.3 7.5 12 12l8.7-4.5M12 12v9" stroke="rgba(255,255,255,.42)" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="M12 2.8 3.2 7.5v9.1L12 12V2.8Z" fill="rgba(255,179,64,.30)"/>
+        <path d="M12 2.8 20.8 7.5v9.1L12 12V2.8Z" fill="rgba(34,211,238,.16)"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Rubik&rsquo;s Cube</h1>
+      <div class="subline">
+        <span id="sizeLabel">3 × 3 × 3</span>
+        <span class="sep"></span>
+        <span><b id="cubieCount">27</b> cubies</span>
+        <span class="sep"></span>
+        <span><b id="stickerCount">54</b> stickers</span>
+      </div>
+    </div>
+  </div>
+  <div id="stats">
+    <div class="stat"><div class="k">Moves</div><div class="v" id="statMoves">0</div></div>
+    <div class="stat"><div class="k">Time</div><div class="v" id="statTime">0:00.0</div></div>
+    <div class="stat"><div class="k">State</div><div class="v state" id="statState">Ready</div></div>
+  </div>
+</header>
+
+<div id="hint"><b>Drag a face</b> to twist it · <b>drag the background</b> to orbit · <b>scroll</b> to zoom</div>
+
+<div id="gizmoWrap"><canvas id="gizmo" width="118" height="118" aria-hidden="true"></canvas></div>
+
+<div id="solvedBanner" role="status">
+  <div class="check">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.2 4.2L19 7.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <div class="solvedText"><div class="t">Solved</div><div class="d" id="solvedDetail"></div></div>
+</div>
+
+<aside id="panel" class="open" aria-label="Cube controls">
+  <div class="panelHead">
+    <div class="panelTitle"><span class="dot"></span> Controls</div>
+    <button class="iconBtn" id="panelClose" aria-label="Close controls">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="panelBody">
+    <section class="section">
+      <div class="labelRow"><span class="label">Cube size</span><span class="aux" id="sizeAux">playable</span></div>
+      <select id="sizeSelect" aria-label="Cube size"></select>
+      <div class="presets" id="presets">
+        <button class="chip" data-preset="3">3×3</button>
+        <button class="chip" data-preset="5">5×5</button>
+        <button class="chip" data-preset="10">10×10</button>
+        <button class="chip" data-preset="108">108×108</button>
+      </div>
+      <p class="note" id="sizeNote">Hover or drag a layer to twist it. The 108×108 is a fully working stress test.</p>
+    </section>
+
+    <section class="section">
+      <div class="labelRow"><span class="label">Game</span><span class="aux">scramble · solve · undo</span></div>
+      <div class="grid3">
+        <button class="btn primary" id="btnScramble">Scramble</button>
+        <button class="btn" id="btnReset">Reset</button>
+        <button class="btn" id="btnUndo" disabled>Undo</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="labelRow"><span class="label">Turn a layer</span><span class="aux" id="sliceInfo">Y axis</span></div>
+      <div class="seg" id="axisSeg">
+        <button data-axis="0" title="Slices around the X axis">X axis</button>
+        <button data-axis="1" title="Slices around the Y axis" class="on">Y axis</button>
+        <button data-axis="2" title="Slices around the Z axis">Z axis</button>
+      </div>
+      <div class="sliderRow">
+        <span class="name">Layer</span>
+        <span class="val" id="layerVal">3</span>
+        <span class="max">/ <span id="layerMax">3</span></span>
+      </div>
+      <input type="range" id="layerSlider" min="1" max="3" step="1" value="3" aria-label="Layer">
+      <div class="grid2" style="margin-top:9px">
+        <button class="btn rotBtn" id="btnRotMinus" title="Rotate counter-clockwise">↶ <span>−90°</span></button>
+        <button class="btn rotBtn" id="btnRotPlus" title="Rotate clockwise">↷ <span>+90°</span></button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="labelRow"><span class="label">Face turns</span><span class="aux">clockwise</span></div>
+      <div class="faceGrid" id="faceGrid">
+        <button class="faceBtn" data-face="U" title="Up face clockwise">U</button>
+        <button class="faceBtn" data-face="D" title="Down face clockwise">D</button>
+        <button class="faceBtn" data-face="F" title="Front face clockwise">F</button>
+        <button class="faceBtn" data-face="B" title="Back face clockwise">B</button>
+        <button class="faceBtn" data-face="R" title="Right face clockwise">R</button>
+        <button class="faceBtn" data-face="L" title="Left face clockwise">L</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <details class="help">
+        <summary>Controls &amp; shortcuts</summary>
+        <ul class="helpList">
+          <li><svg viewBox="0 0 16 16" fill="none"><path d="M4 2v9.5a2.5 2.5 0 0 0 5 0V5a1.8 1.8 0 0 1 3.6 0v6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span><b>Drag a face</b> to twist that slice. Release to snap to 90°.</span></li>
+          <li><svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8v3.6l2.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span><b>Drag the background</b> (or right-drag) to orbit. <b>Wheel / pinch</b> zooms, <b>Shift&nbsp;+&nbsp;right-drag</b> pans.</span></li>
+          <li><svg viewBox="0 0 16 16" fill="none"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5V6h3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Alt&nbsp;+&nbsp;wheel</b> over the cube twists the hovered layer. <b>Click</b> a layer to select it.</span></li>
+          <li><svg viewBox="0 0 16 16" fill="none"><rect x="2.2" y="4" width="11.6" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.2"/><path d="M4.6 6.8h1.2M7.4 6.8h1.2M10.2 6.8h1.2M4.6 9.4h1.2M7.4 9.4h1.2M10.2 9.4h1.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span><kbd>←</kbd><kbd>→</kbd> turn layer · <kbd>↑</kbd><kbd>↓</kbd> change layer · <kbd>X</kbd><kbd>Y</kbd><kbd>Z</kbd> axis</span></li>
+          <li><svg viewBox="0 0 16 16" fill="none"><path d="M3 12L13 4M3 4l10 8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span><kbd>S</kbd> scramble · <kbd>⌫</kbd> undo · <kbd>Esc</kbd> cancel drag</span></li>
+        </ul>
+      </details>
+      <p class="note">Scramble, then twist every face back to a single solid colour. The timer starts on your first move.</p>
+    </section>
+  </div>
+</aside>
+
+<button id="fab" aria-label="Open controls">
+  <svg viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+  Controls
+</button>
+
+<div id="dock" aria-label="Layer rotation">
+  <button class="dockBtn" id="dockMinus" aria-label="Rotate layer counter-clockwise">↶</button>
+  <div class="dockMeta">
+    <div class="dockAxis" id="dockAxis" aria-label="Rotation axis">
+      <button data-axis="0" title="X axis">X</button>
+      <button data-axis="1" class="on" title="Y axis">Y</button>
+      <button data-axis="2" title="Z axis">Z</button>
+    </div>
+    <div class="dockLayer"><span class="k">Layer</span><span class="v" id="dockLayer">3 / 3</span></div>
+  </div>
+  <button class="dockBtn" id="dockPlus" aria-label="Rotate layer clockwise">↷</button>
+</div>
+
+<div id="loader">
+  <div class="loaderInner">
+    <div class="cubeSpinner"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="loaderText">Preparing cube</div>
+  </div>
+</div>
+
+<div id="fallback">
+  <div>
+    <h2>Could not load the 3D engine</h2>
+    <p>This game streams Three.js from a CDN and needs an internet connection.<br>Check your connection, then reload the page.</p>
+  </div>
+</div>
+
+<script>
+  window.__cubeReady = false;
+  setTimeout(function(){
+    if (!window.__cubeReady) document.getElementById('fallback').classList.add('show');
+  }, 9000);
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ============================================================================
+   Rubik's Cube — 3D Studio
+   ---------------------------------------------------------------------------
+   The puzzle logic is a permutation of stickers on typed arrays (6·N² slots).
+   Rendering is instanced: one InstancedMesh for the cubelet bodies, one for the
+   stickers, plus two small instanced meshes that are reused for the single
+   slice currently turning.  A solid inner core guarantees the cube is always
+   opaque: there is no line of sight through the seams, from any angle.
+   ========================================================================= */
+
+/* ---------------------------------------------------------------- constants */
+const SIZE = 10;                    // cube spans [-5, +5]
+const HALF = SIZE / 2;
+const U = 0, D = 1, F = 2, B = 3, R = 4, L = 5;
+const NORMAL = [[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]];
+const AXIS_OF_FACE = [1, 1, 2, 2, 0, 0];
+const FACE_OF_NORMAL = new Int8Array(27).fill(-1);
+NORMAL.forEach((n, i) => { FACE_OF_NORMAL[(n[0]+1)*9 + (n[1]+1)*3 + (n[2]+1)] = i; });
+
+const COLORS_HEX = [0xf6f7f4, 0xffd500, 0x009b48, 0x0051ba, 0xc41e3a, 0xff5800]; // U D F B R L
+const COLORS_CSS = ['#f6f7f4', '#ffd500', '#009b48', '#0051ba', '#c41e3a', '#ff5800'];
+const FACE_NAME  = ['U', 'D', 'F', 'B', 'R', 'L'];
+const AXIS_VEC = [
+  new THREE.Vector3(1, 0, 0),
+  new THREE.Vector3(0, 1, 0),
+  new THREE.Vector3(0, 0, 1),
+];
+const SIZE_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 32, 54, 108];
+const clamp = THREE.MathUtils.clamp;
+const fmt = n => n.toLocaleString('en-US');
+
+/* --------------------------------------------------------- shared materials */
+const noiseTex = makeNoiseTexture(160);
+const stickerRoughTex = makeNoiseTexture(160, 196, 255);
+
+const bodyMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x08090c,
+  roughness: 0.44,
+  metalness: 0.02,
+  clearcoat: 0.55,
+  clearcoatRoughness: 0.34,
+  envMapIntensity: 0.75,
+  roughnessMap: noiseTex,
+});
+const coreMaterial = new THREE.MeshStandardMaterial({
+  color: 0x040507,
+  roughness: 0.92,
+  metalness: 0.0,
+  envMapIntensity: 0.35,
+});
+const stickerMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff,
+  roughness: 0.34,
+  metalness: 0.0,
+  clearcoat: 0.9,
+  clearcoatRoughness: 0.22,
+  envMapIntensity: 0.62,
+  roughnessMap: stickerRoughTex,
+});
+const threeColor = COLORS_HEX.map(h => new THREE.Color(h));
+
+/* Selection highlights: two slim luminous hoops hugging the slice's top and
+   bottom seams.  They sit just outside the cube surface, so they trace the
+   gaps between layers instead of drawing lines across stickers. */
+const selectionMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffb145, transparent: true, opacity: 0.80,
+  depthWrite: false, toneMapped: false,
+  blending: THREE.AdditiveBlending,
+});
+const hoverMaterial = new THREE.MeshBasicMaterial({
+  color: 0x5ee7ff, transparent: true, opacity: 0.34,
+  depthWrite: false, toneMapped: false,
+  blending: THREE.AdditiveBlending,
+});
+
+const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
+
+/* ------------------------------------------------------------ renderer/scene */
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({
+  antialias: true, alpha: true, powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 400);
+camera.position.set(15, 13, 17);
+
+/* Studio environment for realistic plastic reflections (procedural, no assets) */
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+const roomEnv = new RoomEnvironment();
+const envRT = pmrem.fromScene(roomEnv, 0.035);
+scene.environment = envRT.texture;
+roomEnv.traverse(o => {
+  if (o.isMesh) {
+    o.geometry && o.geometry.dispose();
+    if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+    else if (o.material) o.material.dispose();
+  }
+});
+if (roomEnv.dispose) roomEnv.dispose();
+pmrem.dispose();
+
+/* ----------------------------------------------------------------- lighting */
+scene.add(new THREE.HemisphereLight(0xe6eeff, 0x0a0d13, 0.42));
+const keyLight = new THREE.DirectionalLight(0xfff2e0, 2.25);
+keyLight.position.set(9, 22, 11);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.left = -12;
+keyLight.shadow.camera.right = 12;
+keyLight.shadow.camera.top = 12;
+keyLight.shadow.camera.bottom = -12;
+keyLight.shadow.camera.near = 2;
+keyLight.shadow.camera.far = 52;
+keyLight.shadow.bias = -0.0003;
+keyLight.shadow.normalBias = 0.028;
+keyLight.shadow.radius = 3;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0x9db8ff, 0.68);
+fillLight.position.set(-15, 5, -9);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffd9a3, 0.95);
+rimLight.position.set(-7, 11, -16);
+scene.add(rimLight);
+
+/* Soft studio contact shadow (in addition to the real shadow map) */
+const blobTex = makeShadowTexture(256);
+const blobWide = new THREE.Mesh(
+  new THREE.PlaneGeometry(24, 24),
+  new THREE.MeshBasicMaterial({
+    map: blobTex, color: 0x000000, transparent: true, opacity: 0.44,
+    depthWrite: false, side: THREE.FrontSide, toneMapped: false,
+  })
+);
+blobWide.rotation.x = -Math.PI / 2;
+blobWide.renderOrder = 2;
+scene.add(blobWide);
+
+const blobTight = new THREE.Mesh(
+  new THREE.PlaneGeometry(13, 13),
+  new THREE.MeshBasicMaterial({
+    map: blobTex, color: 0x000000, transparent: true, opacity: 0.52,
+    depthWrite: false, side: THREE.FrontSide, toneMapped: false,
+  })
+);
+blobTight.rotation.x = -Math.PI / 2;
+blobTight.renderOrder = 3;
+scene.add(blobTight);
+
+const shadowCatcher = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.28, transparent: true })
+);
+shadowCatcher.rotation.x = -Math.PI / 2;
+shadowCatcher.position.y = -HALF - 0.5;
+shadowCatcher.receiveShadow = true;
+scene.add(shadowCatcher);
+
+/* A very soft pool of cool studio light on the floor.  It makes the contact
+   shadow readable against the near-black backdrop and grounds the cube. */
+const floorGlow = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30),
+  new THREE.MeshBasicMaterial({
+    map: blobTex, color: 0x4b7db8, transparent: true, opacity: 0.46,
+    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  })
+);
+floorGlow.rotation.x = -Math.PI / 2;
+floorGlow.position.y = -HALF - 0.58;
+floorGlow.renderOrder = 0;
+scene.add(floorGlow);
+
+blobWide.position.y = -HALF - 0.16;
+blobTight.position.y = -HALF - 0.15;
+
+/* ------------------------------------------------------------------- camera */
+const cam = {
+  az: 0.70,
+  pol: 1.06,
+  radius: 30,
+  targetRadius: 26,
+  pan: new THREE.Vector3(),
+  panTarget: new THREE.Vector3(),
+  velAz: 0,
+  velPol: 0,
+  dragging: false,
+};
+const _lookAt = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _camUp = new THREE.Vector3();
+
+function idealRadius() {
+  const aspect = Math.max(window.innerWidth / window.innerHeight, 0.32);
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
+  // The cube's silhouette is ~14.9 units tall / ~14.2 wide at the default 3/4 view.
+  // Reserve ~62% of the viewport height and ~82% of the width for it.
+  const fitH = 11.8 / tan;
+  const fitW = 8.3 / (tan * aspect);
+  return clamp(Math.max(fitH, fitW), 22, 92);
+}
+
+function zoomLimits() {
+  const ideal = idealRadius();
+  const aspect = window.innerWidth / window.innerHeight;
+  const narrow = aspect < 0.85;
+  return [ideal * (narrow ? 0.90 : 0.72), ideal * (narrow ? 1.75 : 2.15)];
+}
+
+function updateCamera() {
+  const sp = Math.sin(cam.pol), cp = Math.cos(cam.pol);
+  _lookAt.copy(cam.pan);
+  camera.position.set(
+    _lookAt.x + cam.radius * sp * Math.sin(cam.az),
+    _lookAt.y + cam.radius * cp,
+    _lookAt.z + cam.radius * sp * Math.cos(cam.az)
+  );
+  camera.lookAt(_lookAt);
+}
+
+/* ------------------------------------------------------- selection overlays */
+/* Built per cube size in buildCube().  These are instanced seam hoops. */
+let selHoops = null;
+let hoverHoops = null;
+
+/* --------------------------------------------------------------- utilities */
+function makeNoiseTexture(size, lo = 190, hi = 255) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  for (let i = 0; i < size * size; i++) {
+    const v = lo + Math.random() * (hi - lo);
+    data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeShadowTexture(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  g.addColorStop(0.00, 'rgba(255,255,255,0.92)');
+  g.addColorStop(0.30, 'rgba(255,255,255,0.62)');
+  g.addColorStop(0.58, 'rgba(255,255,255,0.24)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.055)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+function roundedRectShape(w, h, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+function makeStickerGeometry(w, thickness, corner, detailed) {
+  if (!detailed) return new THREE.BoxGeometry(w, w, thickness);
+  const bevel = Math.min(thickness * 0.34, w * 0.018);
+  const shape = roundedRectShape(w - bevel * 2, w - bevel * 2, Math.max(corner - bevel, w * 0.04));
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(thickness - bevel * 2, thickness * 0.35),
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 6,
+    steps: 1,
+  });
+  geo.center();
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* ------------------------------------------------------- permutation helpers */
+function rotateVec(axis, dir, x, y, z, out) {
+  if (axis === 0) {
+    if (dir > 0) { out[0] = x; out[1] = -z; out[2] = y; }
+    else         { out[0] = x; out[1] = z;  out[2] = -y; }
+  } else if (axis === 1) {
+    if (dir > 0) { out[0] = z;  out[1] = y; out[2] = -x; }
+    else         { out[0] = -z; out[1] = y; out[2] = x; }
+  } else {
+    if (dir > 0) { out[0] = -y; out[1] = x; out[2] = z; }
+    else         { out[0] = y;  out[1] = -x; out[2] = z; }
+  }
+  return out;
+}
+
+function faceIndexOf(face, x, y, z, n) {
+  switch (face) {
+    case F: return (n - 1 - y) * n + x;
+    case B: return (n - 1 - y) * n + (n - 1 - x);
+    case R: return (n - 1 - y) * n + (n - 1 - z);
+    case L: return (n - 1 - y) * n + z;
+    case U: return z * n + x;
+    default: return (n - 1 - z) * n + x; // D
+  }
+}
+
+function coordsOf(face, idxFace, n) {
+  const a = Math.floor(idxFace / n), b = idxFace % n;
+  switch (face) {
+    case F: return [b, n - 1 - a, n - 1];
+    case B: return [n - 1 - b, n - 1 - a, 0];
+    case R: return [n - 1, n - 1 - a, n - 1 - b];
+    case L: return [0, n - 1 - a, b];
+    case U: return [b, n - 1, a];
+    default: return [b, 0, n - 1 - a]; // D
+  }
+}
+
+/* ------------------------------------------------------------- cube state */
+let N = 3;
+let cell = SIZE / N;
+let cubeGroup = null;
+let coreMesh = null;
+let hitMesh = null;
+let mainStickerMesh = null;
+let mainBodyMesh = null;
+let animStickerMesh = null;
+let animBodyMesh = null;
+let animGroup = null;
+let stickerGeo = null;
+let bodyGeo = null;
+
+let state = null;
+let stickerFace = null;
+let stickerPos = null;
+let stX = null, stY = null, stZ = null;
+let layerStickers = null;
+let layerBodies = null;
+let bodyX = null, bodyY = null, bodyZ = null;
+let bodyCount = 0;
+let animStickerCapacity = 0;
+let animBodyCapacity = 0;
+let hasCubelets = true;
+
+let anim = null;
+let hoverLayer = null;
+let moves = 0;
+const moveQueue = [];
+const undoStack = [];
+let timerStart = null, timerFinal = null, timerRunning = false;
+
+const faceQuats = [
+  new THREE.Quaternion().setFromAxisAngle(AXIS_VEC[0], -Math.PI / 2), // U
+  new THREE.Quaternion().setFromAxisAngle(AXIS_VEC[0],  Math.PI / 2), // D
+  new THREE.Quaternion(),                                             // F
+  new THREE.Quaternion().setFromAxisAngle(AXIS_VEC[1],  Math.PI),     // B
+  new THREE.Quaternion().setFromAxisAngle(AXIS_VEC[1],  Math.PI / 2), // R
+  new THREE.Quaternion().setFromAxisAngle(AXIS_VEC[1], -Math.PI / 2), // L
+];
+
+function gridPos(c) { return -HALF + (c + 0.5) * cell; }
+
+/* --------------------------------------------------------------- lifecycle */
+function disposeCube() {
+  if (!cubeGroup) return;
+  scene.remove(cubeGroup);
+  if (mainStickerMesh) mainStickerMesh.dispose();
+  if (mainBodyMesh) mainBodyMesh.dispose();
+  if (animStickerMesh) animStickerMesh.dispose();
+  if (animBodyMesh) animBodyMesh.dispose();
+  if (selHoops) selHoops.dispose();
+  if (hoverHoops) hoverHoops.dispose();
+  if (stickerGeo) stickerGeo.dispose();
+  if (bodyGeo) bodyGeo.dispose();
+  if (coreMesh) coreMesh.geometry.dispose();
+  cubeGroup = null;
+  coreMesh = null;
+  mainStickerMesh = mainBodyMesh = null;
+  animStickerMesh = animBodyMesh = animGroup = null;
+  selHoops = hoverHoops = null;
+  stickerGeo = bodyGeo = null;
+  anim = null;
+}
+
+function buildCube(n) {
+  if (anim) return;
+  disposeCube();
+  moveQueue.length = 0;
+  hoverLayer = null;
+
+  N = n;
+  cell = SIZE / N;
+  hasCubelets = N <= 32;
+  const detailed = N <= 24;
+  const gapRatio = N <= 12 ? 0.035 : 0.02;
+  const cubeletSize = hasCubelets ? cell * (1 - gapRatio) : 0;
+  const cubeletRadius = hasCubelets
+    ? Math.min(cell * (N <= 12 ? 0.055 : 0.04), cubeletSize * 0.24)
+    : 0;
+  const outerHalf = HALF - cell * (hasCubelets ? gapRatio / 2 : 0.012);
+  const stickerW = cell * (hasCubelets ? 0.845 : 0.9);
+  const stickerT = Math.max(cell * 0.032, 0.014);
+  const stickerCorner = Math.min(stickerW * 0.09, cell * 0.08);
+  const coreHalf = hasCubelets
+    ? outerHalf - Math.min(0.055, cell * 0.022)
+    : outerHalf;
+
+  cubeGroup = new THREE.Group();
+  cubeGroup.matrixAutoUpdate = false;
+  scene.add(cubeGroup);
+
+  /* ---- sticker slots ----------------------------------------------------- */
+  const total = 6 * N * N;
+  stickerFace = new Uint8Array(total);
+  stX = new Uint16Array(total);
+  stY = new Uint16Array(total);
+  stZ = new Uint16Array(total);
+  stickerPos = new Float32Array(total * 3);
+  state = new Uint8Array(total);
+
+  const perAxis = [[], [], []];
+  for (let a = 0; a < 3; a++) for (let l = 0; l < N; l++) perAxis[a].push([]);
+
+  for (let f = 0; f < 6; f++) {
+    const base = f * N * N;
+    for (let i = 0; i < N * N; i++) {
+      const g = base + i;
+      const c = coordsOf(f, i, N);
+      stickerFace[g] = f;
+      stX[g] = c[0]; stY[g] = c[1]; stZ[g] = c[2];
+      state[g] = f;
+      perAxis[0][c[0]].push(g);
+      perAxis[1][c[1]].push(g);
+      perAxis[2][c[2]].push(g);
+
+      const ax = AXIS_OF_FACE[f];
+      const sign = Math.sign(NORMAL[f][ax]);
+      const p = [gridPos(c[0]), gridPos(c[1]), gridPos(c[2])];
+      p[ax] = sign * (outerHalf + stickerT * 0.30);
+      stickerPos[g * 3] = p[0];
+      stickerPos[g * 3 + 1] = p[1];
+      stickerPos[g * 3 + 2] = p[2];
+    }
+  }
+  layerStickers = perAxis.map(axis => axis.map(list => new Int32Array(list)));
+
+  /* ---- cubelet bodies ---------------------------------------------------- */
+  bodyCount = 0;
+  layerBodies = [[], [], []];
+  for (let a = 0; a < 3; a++) for (let l = 0; l < N; l++) layerBodies[a].push([]);
+
+  if (hasCubelets) {
+    const bx = [], by = [], bz = [];
+    for (let x = 0; x < N; x++) {
+      for (let y = 0; y < N; y++) {
+        for (let z = 0; z < N; z++) {
+          if (x !== 0 && x !== N - 1 && y !== 0 && y !== N - 1 && z !== 0 && z !== N - 1) continue;
+          const bi = bx.length;
+          bx.push(x); by.push(y); bz.push(z);
+          layerBodies[0][x].push(bi);
+          layerBodies[1][y].push(bi);
+          layerBodies[2][z].push(bi);
+        }
+      }
+    }
+    bodyCount = bx.length;
+    bodyX = new Int16Array(bx);
+    bodyY = new Int16Array(by);
+    bodyZ = new Int16Array(bz);
+    layerBodies = layerBodies.map(axis => axis.map(list => new Int32Array(list)));
+  } else {
+    bodyX = bodyY = bodyZ = null;
+    layerBodies = null;
+  }
+
+  /* ---- sticker mesh ------------------------------------------------------ */
+  stickerGeo = makeStickerGeometry(stickerW, stickerT, stickerCorner, detailed);
+  mainStickerMesh = new THREE.InstancedMesh(stickerGeo, stickerMaterial, total);
+  mainStickerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mainStickerMesh.frustumCulled = false;
+  mainStickerMesh.castShadow = false;
+  mainStickerMesh.receiveShadow = true;
+  mainStickerMesh.renderOrder = 1;
+
+  const m = new THREE.Matrix4();
+  const one = new THREE.Vector3(1, 1, 1);
+  const pos = new THREE.Vector3();
+  for (let g = 0; g < total; g++) {
+    pos.set(stickerPos[g * 3], stickerPos[g * 3 + 1], stickerPos[g * 3 + 2]);
+    m.compose(pos, faceQuats[stickerFace[g]], one);
+    mainStickerMesh.setMatrixAt(g, m);
+    mainStickerMesh.setColorAt(g, threeColor[state[g]]);
+  }
+  mainStickerMesh.instanceMatrix.needsUpdate = true;
+  mainStickerMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  mainStickerMesh.instanceColor.needsUpdate = true;
+  cubeGroup.add(mainStickerMesh);
+
+  /* ---- selection / hover seam hoops -------------------------------------- */
+  selHoops = new THREE.InstancedMesh(unitBoxGeo, selectionMaterial, 8);
+  selHoops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  selHoops.count = 0;
+  selHoops.visible = false;
+  selHoops.frustumCulled = false;
+  selHoops.renderOrder = 3;
+  cubeGroup.add(selHoops);
+
+  hoverHoops = new THREE.InstancedMesh(unitBoxGeo, hoverMaterial, 8);
+  hoverHoops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  hoverHoops.count = 0;
+  hoverHoops.visible = false;
+  hoverHoops.frustumCulled = false;
+  hoverHoops.renderOrder = 3;
+  cubeGroup.add(hoverHoops);
+
+  /* ---- body mesh --------------------------------------------------------- */
+  if (hasCubelets) {
+    bodyGeo = new RoundedBoxGeometry(
+      cubeletSize, cubeletSize, cubeletSize,
+      N <= 12 ? 4 : 2,
+      cubeletRadius
+    );
+    mainBodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMaterial, bodyCount);
+    mainBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mainBodyMesh.frustumCulled = false;
+    mainBodyMesh.castShadow = true;
+    mainBodyMesh.receiveShadow = true;
+    for (let b = 0; b < bodyCount; b++) {
+      m.makeTranslation(gridPos(bodyX[b]), gridPos(bodyY[b]), gridPos(bodyZ[b]));
+      mainBodyMesh.setMatrixAt(b, m);
+    }
+    mainBodyMesh.instanceMatrix.needsUpdate = true;
+    cubeGroup.add(mainBodyMesh);
+  }
+
+  /* ---- solid inner core (guarantees a completely opaque cube) ----------- */
+  const coreRadius = hasCubelets
+    ? Math.min(0.14, coreHalf * 0.08)
+    : Math.min(0.045, cell * 0.25);
+  coreMesh = new THREE.Mesh(
+    new RoundedBoxGeometry(coreHalf * 2, coreHalf * 2, coreHalf * 2, hasCubelets ? 2 : 6, coreRadius),
+    hasCubelets ? coreMaterial : bodyMaterial
+  );
+  coreMesh.castShadow = true;
+  coreMesh.receiveShadow = true;
+  cubeGroup.add(coreMesh);
+
+  /* ---- slice animation meshes ------------------------------------------- */
+  let maxStickers = 1, maxBodies = 1;
+  for (let a = 0; a < 3; a++) {
+    for (let l = 0; l < N; l++) maxStickers = Math.max(maxStickers, layerStickers[a][l].length);
+  }
+  if (hasCubelets) {
+    for (let a = 0; a < 3; a++) {
+      for (let l = 0; l < N; l++) maxBodies = Math.max(maxBodies, layerBodies[a][l].length);
+    }
+  }
+  animStickerCapacity = maxStickers;
+  animBodyCapacity = hasCubelets ? maxBodies : 0;
+
+  animGroup = new THREE.Group();
+  animGroup.matrixAutoUpdate = false;
+  cubeGroup.add(animGroup);
+
+  animStickerMesh = new THREE.InstancedMesh(stickerGeo, stickerMaterial, animStickerCapacity);
+  animStickerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  animStickerMesh.instanceColor = new THREE.InstancedBufferAttribute(
+    new Float32Array(animStickerCapacity * 3), 3
+  );
+  animStickerMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  animStickerMesh.count = 0;
+  animStickerMesh.visible = false;
+  animStickerMesh.frustumCulled = false;
+  animStickerMesh.castShadow = false;
+  animStickerMesh.receiveShadow = true;
+  animGroup.add(animStickerMesh);
+
+  if (hasCubelets) {
+    animBodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMaterial, animBodyCapacity);
+    animBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    animBodyMesh.count = 0;
+    animBodyMesh.visible = false;
+    animBodyMesh.frustumCulled = false;
+    animBodyMesh.castShadow = true;
+    animBodyMesh.receiveShadow = true;
+    animGroup.add(animBodyMesh);
+  } else {
+    animBodyMesh = null;
+  }
+
+  /* ---- invisible pick volume -------------------------------------------- */
+  if (!hitMesh) {
+    hitMesh = new THREE.Mesh(unitBoxGeo, hitMaterial);
+    hitMesh.scale.setScalar(SIZE + 0.02);
+  }
+  cubeGroup.add(hitMesh);
+
+  /* ---- shadows: full self-shadowing for playable sizes ------------------ */
+  keyLight.castShadow = N <= 32;
+  shadowCatcher.visible = keyLight.castShadow;
+
+  /* ---- UI refresh + scrambled start ------------------------------------- */
+  document.getElementById('sizeLabel').textContent = `${N} × ${N} × ${N}`;
+  document.getElementById('cubieCount').textContent = fmt(N * N * N);
+  document.getElementById('stickerCount').textContent = fmt(6 * N * N);
+  document.getElementById('sizeAux').textContent = N <= 10 ? 'playable' : N <= 32 ? 'expert' : 'stress test';
+  document.getElementById('sizeNote').textContent = N === 108
+    ? '108×108×108 is a fully twistable stress test — every sticker moves on typed arrays. Pick a smaller size to actually solve it.'
+    : 'Drag a layer on the cube to twist it. Use the sliders and face buttons for precise turns.';
+
+  const slider = document.getElementById('layerSlider');
+  slider.max = String(N);
+  selLayer = N - 1;
+  slider.value = String(selLayer + 1);
+  document.getElementById('layerMax').textContent = String(N);
+  syncSelectionUI();
+  syncPresetUI();
+
+  moves = 0;
+  undoStack.length = 0;
+  timerStart = null;
+  timerFinal = null;
+  timerRunning = false;
+  document.getElementById('solvedBanner').classList.remove('show');
+
+  scrambleState(true);
+  updateUndoBtn();
+  updateStats();
+
+  // nudge the camera to a well framed radius on the first build
+  if (!buildCube._framed) {
+    buildCube._framed = true;
+    cam.targetRadius = idealRadius();
+    cam.radius = cam.targetRadius * 1.22;
+  }
+  updateIndicator();
+}
+
+/* ------------------------------------------------------------ pick helpers */
+const _m4 = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const _one = new THREE.Vector3(1, 1, 1);
+
+function stickerMatrixAt(g, out) {
+  _v.set(stickerPos[g * 3], stickerPos[g * 3 + 1], stickerPos[g * 3 + 2]);
+  out.compose(_v, faceQuats[stickerFace[g]], _one);
+  return out;
+}
+
+function bodyMatrixAt(b, out) {
+  out.makeTranslation(gridPos(bodyX[b]), gridPos(bodyY[b]), gridPos(bodyZ[b]));
+  return out;
+}
+
+/* ------------------------------------------------------- DOM handles / state */
+const $ = id => document.getElementById(id);
+const statMovesEl = $('statMoves');
+const statTimeEl = $('statTime');
+const statStateEl = $('statState');
+const solvedBanner = $('solvedBanner');
+const solvedDetail = $('solvedDetail');
+const undoBtn = $('btnUndo');
+
+let selAxis = 1;
+let selLayer = N - 1;
+
+/* -------------------------------------------------------------- permutation */
+const _rc1 = [0, 0, 0];
+const _rc2 = [0, 0, 0];
+
+function computePairs(axis, layer, dir) {
+  const srcs = layerStickers[axis][layer];
+  const pairs = new Int32Array(srcs.length * 2);
+  const m = (N - 1) / 2;
+  const fsz = N * N;
+  for (let i = 0; i < srcs.length; i++) {
+    const g = srcs[i];
+    rotateVec(axis, dir, stX[g] - m, stY[g] - m, stZ[g] - m, _rc1);
+    const nx = Math.round(_rc1[0] + m);
+    const ny = Math.round(_rc1[1] + m);
+    const nz = Math.round(_rc1[2] + m);
+    const n = NORMAL[stickerFace[g]];
+    rotateVec(axis, dir, n[0], n[1], n[2], _rc2);
+    const nf = FACE_OF_NORMAL[(_rc2[0] + 1) * 9 + (_rc2[1] + 1) * 3 + (_rc2[2] + 1)];
+    pairs[2 * i] = g;
+    pairs[2 * i + 1] = nf * fsz + faceIndexOf(nf, nx, ny, nz, N);
+  }
+  return pairs;
+}
+
+function permuteState(pairs) {
+  const count = pairs.length / 2;
+  const snap = new Uint8Array(count);
+  for (let i = 0; i < count; i++) snap[i] = state[pairs[2 * i]];
+  for (let i = 0; i < count; i++) state[pairs[2 * i + 1]] = snap[i];
+  return snap;
+}
+
+function refreshColorsForPairs(pairs) {
+  const count = pairs.length / 2;
+  for (let i = 0; i < count; i++) {
+    const d = pairs[2 * i + 1];
+    mainStickerMesh.setColorAt(d, threeColor[state[d]]);
+  }
+  mainStickerMesh.instanceColor.needsUpdate = true;
+}
+
+function refreshAllColors() {
+  for (let g = 0; g < state.length; g++) mainStickerMesh.setColorAt(g, threeColor[state[g]]);
+  mainStickerMesh.instanceColor.needsUpdate = true;
+}
+
+function isSolved() {
+  const fsz = N * N;
+  for (let f = 0; f < 6; f++) {
+    const base = f * fsz;
+    const first = state[base];
+    for (let i = 1; i < fsz; i++) if (state[base + i] !== first) return false;
+  }
+  return true;
+}
+
+/* --------------------------------------------------------------- animation */
+const EASE_IN_OUT = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const EASE_OUT = t => 1 - Math.pow(1 - t, 3);
+
+function beginSlice(axis, layer) {
+  const srcs = layerStickers[axis][layer];
+  const bodies = hasCubelets ? layerBodies[axis][layer] : null;
+
+  const pivot = new THREE.Vector3();
+  pivot.setComponent(axis, gridPos(layer));
+
+  // Hide the slice in the static meshes (zero-scale, no holes, no z-fighting)
+  _m4.makeScale(0, 0, 0);
+  for (let i = 0; i < srcs.length; i++) mainStickerMesh.setMatrixAt(srcs[i], _m4);
+  mainStickerMesh.instanceMatrix.needsUpdate = true;
+  if (bodies) {
+    for (let i = 0; i < bodies.length; i++) mainBodyMesh.setMatrixAt(bodies[i], _m4);
+    mainBodyMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // Build the moving duplicate
+  animStickerMesh.visible = true;
+  animStickerMesh.count = srcs.length;
+  for (let i = 0; i < srcs.length; i++) {
+    const g = srcs[i];
+    _v.set(
+      stickerPos[g * 3] - pivot.x,
+      stickerPos[g * 3 + 1] - pivot.y,
+      stickerPos[g * 3 + 2] - pivot.z
+    );
+    _m4.compose(_v, faceQuats[stickerFace[g]], _one);
+    animStickerMesh.setMatrixAt(i, _m4);
+    animStickerMesh.setColorAt(i, threeColor[state[g]]);
+  }
+  animStickerMesh.instanceMatrix.needsUpdate = true;
+  animStickerMesh.instanceColor.needsUpdate = true;
+
+  if (bodies && animBodyMesh) {
+    animBodyMesh.visible = true;
+    animBodyMesh.count = bodies.length;
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      _m4.makeTranslation(
+        gridPos(bodyX[b]) - pivot.x,
+        gridPos(bodyY[b]) - pivot.y,
+        gridPos(bodyZ[b]) - pivot.z
+      );
+      animBodyMesh.setMatrixAt(i, _m4);
+    }
+    animBodyMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  animGroup.position.copy(pivot);
+  animGroup.quaternion.identity();
+  animGroup.updateMatrix();
+
+  if (selHoops) selHoops.visible = false;
+  if (hoverHoops) hoverHoops.visible = false;
+  return { axis, layer, srcs, bodies, pivot, pairs: null, angle: 0 };
+}
+
+function setSliceAngle(a, theta) {
+  a.angle = theta;
+  animGroup.quaternion.setFromAxisAngle(AXIS_VEC[a.axis], theta);
+  animGroup.updateMatrix();
+}
+
+function restoreSliceMatrices(a) {
+  for (let i = 0; i < a.srcs.length; i++) {
+    stickerMatrixAt(a.srcs[i], _m4);
+    mainStickerMesh.setMatrixAt(a.srcs[i], _m4);
+  }
+  if (a.bodies) {
+    for (let i = 0; i < a.bodies.length; i++) {
+      bodyMatrixAt(a.bodies[i], _m4);
+      mainBodyMesh.setMatrixAt(a.bodies[i], _m4);
+    }
+  }
+  mainStickerMesh.instanceMatrix.needsUpdate = true;
+  if (mainBodyMesh) mainBodyMesh.instanceMatrix.needsUpdate = true;
+}
+
+function endSlice(a, apply) {
+  if (apply && a.pairs) {
+    permuteState(a.pairs);
+    refreshColorsForPairs(a.pairs);
+  }
+  restoreSliceMatrices(a);
+  animStickerMesh.count = 0;
+  animStickerMesh.visible = false;
+  if (animBodyMesh) {
+    animBodyMesh.count = 0;
+    animBodyMesh.visible = false;
+  }
+  animGroup.quaternion.identity();
+  animGroup.updateMatrix();
+  anim = null;
+  updateIndicator();
+}
+
+function startTween(a, from, to, dur, ease, onDone) {
+  anim = { slice: a, from, to, start: performance.now(), dur: Math.max(dur, 40), ease, onDone };
+  setSliceAngle(a, from);
+}
+
+function rotateAnimated(axis, layer, dir, record = true, onDone = null) {
+  if (anim) return false;
+  const pairs = computePairs(axis, layer, dir);
+  const a = beginSlice(axis, layer);
+  a.pairs = pairs;
+  const dur = N > 24 ? 200 : 275;
+  startTween(a, 0, dir * Math.PI / 2, dur, EASE_IN_OUT, () => {
+    endSlice(a, true);
+    if (record) {
+      undoStack.push({ axis, layer, dir });
+      afterPlayerMove();
+    }
+    updateUndoBtn();
+    if (onDone) onDone();
+    pumpQueue();
+  });
+  updateUndoBtn();
+  return true;
+}
+
+function requestTurn(axis, layer, dir) {
+  if (!cubeGroup) return;
+  if (moveQueue.length > 5) return;
+  notePlayerActivity();
+  moveQueue.push({ axis, layer, dir });
+  pumpQueue();
+}
+
+function pumpQueue() {
+  if (anim || moveQueue.length === 0) return;
+  const mv = moveQueue.shift();
+  rotateAnimated(mv.axis, mv.layer, mv.dir);
+}
+
+/* --------------------------------------------------------------- game flow */
+function notePlayerActivity() {
+  if (!timerRunning && timerFinal === null) {
+    timerStart = performance.now();
+    timerRunning = true;
+    updateStats();
+  }
+}
+
+function afterPlayerMove() {
+  moves++;
+  if (!timerRunning && timerFinal === null) {
+    timerStart = performance.now();
+    timerRunning = true;
+  }
+  if (isSolved()) {
+    timerRunning = false;
+    timerFinal = timerStart ? performance.now() - timerStart : 0;
+    const mins = Math.floor(timerFinal / 60000);
+    const secs = ((timerFinal % 60000) / 1000).toFixed(1).padStart(4, '0');
+    solvedDetail.textContent = `${fmt(moves)} moves · ${mins}:${secs}`;
+    solvedBanner.classList.add('show');
+  }
+  updateStats();
+}
+
+function scrambleState(initial = false) {
+  if (anim) return;
+  moveQueue.length = 0;
+  let count, outerBias;
+  if (N <= 3) { count = initial ? 24 : 26; outerBias = 0.45; }
+  else if (N <= 10) { count = Math.min(30 + N * 2, 60); outerBias = 0.42; }
+  else if (N <= 32) { count = Math.min(40 + N * 2, 110); outerBias = 0.5; }
+  else { count = initial ? 150 : 190; outerBias = 0.56; }
+  let pa = -1, pl = -1;
+  for (let i = 0; i < count; i++) {
+    let axis, layer;
+    do {
+      axis = (Math.random() * 3) | 0;
+      if (Math.random() < outerBias) {
+        layer = Math.random() < 0.5 ? 0 : N - 1;
+      } else {
+        layer = (Math.random() * N) | 0;
+      }
+    } while (axis === pa && layer === pl);
+    pa = axis; pl = layer;
+    permuteState(computePairs(axis, layer, Math.random() < 0.5 ? 1 : -1));
+  }
+  refreshAllColors();
+  moves = 0;
+  undoStack.length = 0;
+  timerStart = null;
+  timerFinal = null;
+  timerRunning = false;
+  solvedBanner.classList.remove('show');
+  updateStats();
+  updateUndoBtn();
+  hoverLayer = null;
+  if (hoverHoops) hoverHoops.visible = false;
+}
+
+function resetCube() {
+  if (anim) return;
+  moveQueue.length = 0;
+  for (let f = 0; f < 6; f++) state.fill(f, f * N * N, (f + 1) * N * N);
+  refreshAllColors();
+  moves = 0;
+  undoStack.length = 0;
+  timerStart = null;
+  timerFinal = null;
+  timerRunning = false;
+  solvedBanner.classList.remove('show');
+  updateStats();
+  updateUndoBtn();
+}
+
+function doUndo() {
+  if (anim || moveQueue.length || !undoStack.length) return;
+  const mv = undoStack.pop();
+  const elapsed = timerFinal !== null ? timerFinal
+    : timerRunning ? performance.now() - timerStart : 0;
+  if (timerFinal !== null) {
+    timerFinal = null;
+    timerRunning = true;
+    timerStart = performance.now() - elapsed;
+  }
+  solvedBanner.classList.remove('show');
+  rotateAnimated(mv.axis, mv.layer, -mv.dir, false, () => {
+    moves = Math.max(0, moves - 1);
+    updateStats();
+    updateUndoBtn();
+  });
+}
+
+function updateUndoBtn() {
+  undoBtn.disabled = !undoStack.length || !!anim;
+}
+
+/* ------------------------------------------------------------- stats/clock */
+function fmtTime(ms) {
+  const m = Math.floor(ms / 60000);
+  const s = (ms % 60000) / 1000;
+  return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+}
+
+function updateClock() {
+  const ms = timerFinal !== null ? timerFinal
+    : timerRunning ? performance.now() - timerStart : 0;
+  statTimeEl.textContent = fmtTime(ms);
+}
+
+function updateStats() {
+  statMovesEl.textContent = String(moves);
+  updateClock();
+  let label, tone = '';
+  if (timerFinal !== null) { label = 'Solved'; tone = 'green'; }
+  else if (timerRunning) { label = 'Solving'; tone = 'amber'; }
+  else if (isSolved()) { label = 'Ready'; tone = 'green'; }
+  else { label = 'Scrambled'; }
+  statStateEl.textContent = label;
+  if (tone) statStateEl.dataset.tone = tone;
+  else delete statStateEl.dataset.tone;
+}
+
+/* ------------------------------------------------------------- selection UI */
+const layerSlider = $('layerSlider');
+const layerValEl = $('layerVal');
+const layerMaxEl = $('layerMax');
+const sliceInfoEl = $('sliceInfo');
+const dockLayerEl = $('dockLayer');
+const sizeSelect = $('sizeSelect');
+
+const _hoopPos = new THREE.Vector3();
+const _hoopScale = new THREE.Vector3();
+const _hoopMat = new THREE.Matrix4();
+const _hoopQuat = new THREE.Quaternion();
+
+/* Two square hoops: one at each seam of the layer, hovering just above the
+   cube's surface.  From the default 3/4 view they read as illuminated seams
+   along the row gaps, never crossing a sticker. */
+function fillHoop(mesh, axis, layer) {
+  if (!mesh || !cubeGroup) return 0;
+  const extent = SIZE * 0.5 + 0.032;
+  const thick = clamp(cell * 0.017, 0.011, 0.026);
+  const a1 = (axis + 1) % 3;
+  const a2 = (axis + 2) % 3;
+  const c = gridPos(layer);
+  let i = 0;
+  for (let h = 0; h < 2; h++) {
+    const p = h === 0 ? c - cell * 0.5 : c + cell * 0.5;
+    for (let s = -1; s <= 1; s += 2) {
+      _hoopPos.set(0, 0, 0);
+      _hoopPos.setComponent(axis, p);
+      _hoopPos.setComponent(a2, s * extent);
+      _hoopScale.set(thick, thick, thick);
+      _hoopScale.setComponent(a1, extent * 2 + thick);
+      _hoopMat.compose(_hoopPos, _hoopQuat, _hoopScale);
+      mesh.setMatrixAt(i++, _hoopMat);
+
+      _hoopPos.set(0, 0, 0);
+      _hoopPos.setComponent(axis, p);
+      _hoopPos.setComponent(a1, s * extent);
+      _hoopScale.set(thick, thick, thick);
+      _hoopScale.setComponent(a2, extent * 2 + thick);
+      _hoopMat.compose(_hoopPos, _hoopQuat, _hoopScale);
+      mesh.setMatrixAt(i++, _hoopMat);
+    }
+  }
+  mesh.count = i;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.visible = true;
+  return i;
+}
+
+function updateIndicator() {
+  if (!cubeGroup || !selHoops) return;
+  fillHoop(selHoops, selAxis, selLayer);
+  selHoops.visible = !anim;
+}
+
+function updateHover(layer) {
+  hoverLayer = layer;
+  if (!hoverHoops) return;
+  if (!cubeGroup || layer === null || layer === undefined || anim || layer === selLayer) {
+    hoverHoops.visible = false;
+    return;
+  }
+  fillHoop(hoverHoops, selAxis, layer);
+  hoverHoops.visible = true;
+}
+
+function syncSelectionUI() {
+  layerSlider.max = String(N);
+  layerSlider.value = String(selLayer + 1);
+  layerValEl.textContent = String(selLayer + 1);
+  layerMaxEl.textContent = String(N);
+  sliceInfoEl.textContent = `${'XYZ'[selAxis]} axis · layer ${selLayer + 1}`;
+  dockLayerEl.textContent = `${selLayer + 1} / ${N}`;
+  const pct = N > 1 ? (selLayer / (N - 1)) * 100 : 100;
+  layerSlider.style.setProperty('--fill', pct + '%');
+  document.querySelectorAll('#axisSeg button').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.axis) === selAxis);
+  });
+  document.querySelectorAll('#dockAxis button').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.axis) === selAxis);
+  });
+  updateIndicator();
+}
+
+function setSelection(axis, layer) {
+  selAxis = clamp(axis | 0, 0, 2);
+  selLayer = clamp(layer | 0, 0, N - 1);
+  syncSelectionUI();
+}
+
+/* -------------------------------------------------------------- size / game */
+SIZE_OPTIONS.forEach(n => {
+  const o = document.createElement('option');
+  o.value = String(n);
+  o.textContent = n === 108 ? '108 × 108 × 108 — monster' : `${n} × ${n} × ${n}`;
+  sizeSelect.appendChild(o);
+});
+
+function syncPresetUI() {
+  sizeSelect.value = String(N);
+  document.querySelectorAll('#presets .chip').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.preset) === N);
+  });
+}
+
+const loaderEl = $('loader');
+const loaderTextEl = $('loaderText');
+let building = false;
+
+function showLoader(text) {
+  loaderTextEl.textContent = text;
+  loaderEl.classList.remove('hidden');
+}
+function hideLoader() {
+  loaderEl.classList.add('hidden');
+}
+
+function requestBuild(n) {
+  if (anim || building || !SIZE_OPTIONS.includes(n)) return;
+  if (n === N) { syncPresetUI(); return; }
+  building = true;
+  showLoader(`Building ${n} × ${n} × ${n}`);
+  setTimeout(() => {
+    buildCube(n);
+    cam.targetRadius = idealRadius();
+    building = false;
+    hideLoader();
+    if (window.matchMedia('(max-width: 1180px)').matches) closePanel();
+  }, 70);
+}
+
+sizeSelect.addEventListener('change', () => requestBuild(Number(sizeSelect.value)));
+$('presets').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-preset]');
+  if (b) requestBuild(Number(b.dataset.preset));
+});
+
+$('btnScramble').addEventListener('click', () => { if (!anim) scrambleState(); });
+$('btnReset').addEventListener('click', resetCube);
+undoBtn.addEventListener('click', doUndo);
+
+/* -------------------------------------------------------------- turn inputs */
+function faceMove(face) {
+  const map = {
+    U: [1, N - 1, -1], D: [1, 0, 1],
+    F: [2, N - 1, -1], B: [2, 0, 1],
+    R: [0, N - 1, -1], L: [0, 0, 1],
+  };
+  const [axis, layer, dir] = map[face];
+  setSelection(axis, layer);
+  requestTurn(axis, layer, dir);
+}
+
+document.querySelectorAll('#axisSeg button').forEach(b => {
+  b.addEventListener('click', () => { setSelection(Number(b.dataset.axis), selLayer); updateHover(null); });
+});
+document.querySelectorAll('#dockAxis button').forEach(b => {
+  b.addEventListener('click', () => { setSelection(Number(b.dataset.axis), selLayer); updateHover(null); });
+});
+layerSlider.addEventListener('input', () => {
+  setSelection(selAxis, Number(layerSlider.value) - 1);
+  updateHover(null);
+});
+$('btnRotMinus').addEventListener('click', () => requestTurn(selAxis, selLayer, -1));
+$('btnRotPlus').addEventListener('click', () => requestTurn(selAxis, selLayer, 1));
+$('dockMinus').addEventListener('click', () => requestTurn(selAxis, selLayer, -1));
+$('dockPlus').addEventListener('click', () => requestTurn(selAxis, selLayer, 1));
+$('faceGrid').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-face]');
+  if (b) faceMove(b.dataset.face);
+});
+
+/* ------------------------------------------------------------------ panel UI */
+const panel = $('panel');
+const fab = $('fab');
+function openPanel() {
+  panel.classList.add('open');
+  document.body.classList.add('panel-open');
+}
+function closePanel() {
+  panel.classList.remove('open');
+  document.body.classList.remove('panel-open');
+}
+$('panelClose').addEventListener('click', closePanel);
+fab.addEventListener('click', openPanel);
+panel.addEventListener('transitionend', () => {
+  if (!window.matchMedia('(max-width: 1180px)').matches) return;
+  if (!panel.classList.contains('open')) updateHover(null);
+});
+
+/* ---------------------------------------------------------------- axis gizmo */
+const gizmoCanvas = $('gizmo');
+const gctx = gizmoCanvas.getContext('2d');
+const GIZMO_SIZE = 118;
+const GIZMO_C = 59;
+const GIZMO_L = 31;
+const GIZMO_COLORS = ['#ff8290', '#7fe6a8', '#84baff'];
+const gizmoHits = [];
+const _gq = new THREE.Quaternion();
+const _gv = new THREE.Vector3();
+
+function sizeGizmo() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  gizmoCanvas.width = Math.round(GIZMO_SIZE * dpr);
+  gizmoCanvas.height = Math.round(GIZMO_SIZE * dpr);
+  gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+sizeGizmo();
+
+function drawGizmo() {
+  const w = GIZMO_SIZE, h = GIZMO_SIZE;
+  gctx.clearRect(0, 0, w, h);
+
+  gctx.beginPath();
+  gctx.arc(GIZMO_C, GIZMO_C, GIZMO_L + 9, 0, Math.PI * 2);
+  gctx.strokeStyle = 'rgba(255,255,255,.045)';
+  gctx.lineWidth = 1;
+  gctx.stroke();
+
+  gctx.beginPath();
+  gctx.arc(GIZMO_C, GIZMO_C, 2.1, 0, Math.PI * 2);
+  gctx.fillStyle = 'rgba(238,242,249,.55)';
+  gctx.fill();
+
+  _gq.copy(camera.quaternion).invert();
+  const items = [];
+  for (let a = 0; a < 3; a++) {
+    _gv.copy(AXIS_VEC[a]).applyQuaternion(_gq);
+    items.push({ a, x: _gv.x, y: -_gv.y, z: _gv.z });
+  }
+  items.sort((p, q) => p.z - q.z);
+  gizmoHits.length = 0;
+
+  for (const it of items) {
+    const ex = GIZMO_C + it.x * GIZMO_L;
+    const ey = GIZMO_C + it.y * GIZMO_L;
+    const depth = clamp((it.z + 1) * 0.5, 0, 1);
+    const active = it.a === selAxis;
+    const color = GIZMO_COLORS[it.a];
+    gctx.globalAlpha = 0.34 + depth * 0.66;
+    gctx.strokeStyle = color;
+    gctx.lineWidth = active ? 2.4 : 1.5;
+    gctx.lineCap = 'round';
+    gctx.beginPath();
+    gctx.moveTo(GIZMO_C, GIZMO_C);
+    gctx.lineTo(ex, ey);
+    gctx.stroke();
+
+    gctx.beginPath();
+    gctx.arc(ex, ey, active ? 3.4 : 2.6, 0, Math.PI * 2);
+    gctx.fillStyle = color;
+    gctx.fill();
+    if (active) {
+      gctx.beginPath();
+      gctx.arc(ex, ey, 6.5, 0, Math.PI * 2);
+      gctx.strokeStyle = color;
+      gctx.globalAlpha = 0.55;
+      gctx.lineWidth = 1;
+      gctx.stroke();
+    }
+
+    const lx = GIZMO_C + it.x * (GIZMO_L + 10);
+    const ly = GIZMO_C + it.y * (GIZMO_L + 10);
+    gctx.globalAlpha = 0.5 + depth * 0.5;
+    gctx.fillStyle = active ? '#ffffff' : color;
+    gctx.font = `${active ? 700 : 600} 9.5px "Inter","Segoe UI",system-ui,sans-serif`;
+    gctx.textAlign = 'center';
+    gctx.textBaseline = 'middle';
+    gctx.fillText('XYZ'[it.a], lx, ly);
+
+    gizmoHits.push({ a: it.a, x: ex, y: ey });
+  }
+  gctx.globalAlpha = 1;
+}
+
+gizmoCanvas.addEventListener('pointerdown', ev => {
+  const r = gizmoCanvas.getBoundingClientRect();
+  const x = ev.clientX - r.left;
+  const y = ev.clientY - r.top;
+  let best = null, bestDist = 18 * 18;
+  for (const hit of gizmoHits) {
+    const d = (hit.x - x) ** 2 + (hit.y - y) ** 2;
+    if (d < bestDist && d < 18 * 18) { bestDist = d; best = hit.a; }
+  }
+  if (best !== null) { setSelection(best, selLayer); updateHover(null); }
+});
+
+/* --------------------------------------------------------------- interaction */
+const canvas = renderer.domElement;
+const raycaster = new THREE.Raycaster();
+const pointers = new Map();
+let gesture = null;
+const _ndc = new THREE.Vector2();
+const _pp = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _relStart = new THREE.Vector3();
+const _relCur = new THREE.Vector3();
+const _crs = new THREE.Vector3();
+const _tan = new THREE.Vector3();
+
+function pointerRay(ev) {
+  const r = canvas.getBoundingClientRect();
+  _ndc.set(
+    ((ev.clientX - r.left) / r.width) * 2 - 1,
+    -((ev.clientY - r.top) / r.height) * 2 + 1
+  );
+  raycaster.setFromCamera(_ndc, camera);
+  return raycaster.ray;
+}
+
+function pickCube(ev) {
+  if (!hitMesh || !cubeGroup) return null;
+  const ray = pointerRay(ev);
+  const hits = raycaster.intersectObject(hitMesh, false);
+  if (!hits.length) return null;
+  const h = hits[0];
+  const p = h.point;
+  const clampC = v => clamp(Math.floor((v + HALF) / cell), 0, N - 1);
+  return {
+    point: p.clone(),
+    normal: h.face.normal.clone().round(),
+    grid: [clampC(p.x), clampC(p.y), clampC(p.z)],
+  };
+}
+
+function planePoint(ev, plane) {
+  const ray = pointerRay(ev);
+  return ray.intersectPlane(plane, _pp) ? _pp : null;
+}
+
+function cancelGesture() {
+  if (gesture && gesture.kind === 'twist' && gesture.slice) {
+    endSlice(gesture.slice, false);
+  }
+  gesture = null;
+  cam.dragging = false;
+  canvas.style.cursor = '';
+  updateHover(null);
+}
+
+canvas.addEventListener('pointerdown', ev => {
+  if (ev.button === 1) ev.preventDefault();
+  canvas.setPointerCapture(ev.pointerId);
+  pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+  if (pointers.size === 2) {
+    if (gesture && gesture.kind === 'twist' && gesture.slice) endSlice(gesture.slice, false);
+    const pts = [...pointers.values()];
+    gesture = {
+      kind: 'pinch',
+      dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+      mx: (pts[0].x + pts[1].x) / 2,
+      my: (pts[0].y + pts[1].y) / 2,
+    };
+    cam.dragging = true;
+    return;
+  }
+  if (pointers.size > 1) return;
+
+  const wantsPan = ev.button === 1 || (ev.shiftKey && ev.button === 2);
+  const hit = (ev.button === 0 && !ev.shiftKey && !ev.altKey && !anim)
+    ? pickCube(ev) : null;
+
+  if (hit) {
+    setSelection(selAxis, hit.grid[selAxis]);
+    updateHover(null);
+    gesture = {
+      kind: 'twist', id: ev.pointerId, pick: hit,
+      startX: ev.clientX, startY: ev.clientY,
+      chosen: false, slice: null, theta: 0,
+      axis: 0, layer: 0, plane: null, pivot: null, axisUnit: null,
+      startRel: null,
+    };
+    canvas.style.cursor = 'grabbing';
+  } else if (wantsPan) {
+    gesture = { kind: 'pan', id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    canvas.style.cursor = 'grabbing';
+  } else {
+    gesture = { kind: 'orbit', id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    cam.dragging = true;
+    updateHover(null);
+    canvas.style.cursor = 'grabbing';
+  }
+});
+
+canvas.addEventListener('pointermove', ev => {
+  if (!gesture) {
+    if (pointers.size === 0 && ev.pointerType === 'mouse') {
+      if (anim) { updateHover(null); canvas.style.cursor = ''; return; }
+      const hit = pickCube(ev);
+      canvas.style.cursor = hit ? 'grab' : '';
+      const hl = hit ? hit.grid[selAxis] : null;
+      if (hl !== hoverLayer) updateHover(hl);
+    }
+    return;
+  }
+  if (!pointers.has(ev.pointerId)) return;
+  pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+  if (gesture.kind === 'pinch') {
+    const pts = [...pointers.values()];
+    if (pts.length < 2) return;
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    const mx = (pts[0].x + pts[1].x) / 2;
+    const my = (pts[0].y + pts[1].y) / 2;
+    if (gesture.dist > 4 && d > 4) {
+      const [zLo, zHi] = zoomLimits();
+      cam.targetRadius = clamp(cam.targetRadius * (gesture.dist / d), zLo, zHi);
+    }
+    cam.az -= (mx - gesture.mx) * 0.0045;
+    cam.pol = clamp(cam.pol - (my - gesture.my) * 0.0045, 0.06, Math.PI - 0.06);
+    gesture.dist = d; gesture.mx = mx; gesture.my = my;
+    return;
+  }
+  if (gesture.id !== ev.pointerId) return;
+
+  if (gesture.kind === 'orbit') {
+    const dx = ev.clientX - gesture.x;
+    const dy = ev.clientY - gesture.y;
+    cam.az -= dx * 0.0062;
+    cam.pol = clamp(cam.pol - dy * 0.0062, 0.06, Math.PI - 0.06);
+    cam.velAz = -dx * 0.0021;
+    cam.velPol = -dy * 0.0021;
+    gesture.x = ev.clientX;
+    gesture.y = ev.clientY;
+    updateHover(null);
+  } else if (gesture.kind === 'pan') {
+    const dx = ev.clientX - gesture.x;
+    const dy = ev.clientY - gesture.y;
+    _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const s = cam.radius * 0.00165;
+    cam.panTarget.addScaledVector(_right, -dx * s).addScaledVector(_up, dy * s);
+    if (cam.panTarget.length() > 5.5) cam.panTarget.setLength(5.5);
+    gesture.x = ev.clientX;
+    gesture.y = ev.clientY;
+  } else if (gesture.kind === 'twist') {
+    const dx = ev.clientX - gesture.startX;
+    const dy = ev.clientY - gesture.startY;
+
+    if (!gesture.chosen) {
+      if (Math.hypot(dx, dy) < 6) return;
+      const n = gesture.pick.normal;
+      const nAxis = Math.abs(n.x) > 0.5 ? 0 : Math.abs(n.y) > 0.5 ? 1 : 2;
+      const e1 = AXIS_VEC[(nAxis + 1) % 3];
+      const e2 = AXIS_VEC[(nAxis + 2) % 3];
+      _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      const score = e => e.dot(_right) * dx - e.dot(_up) * dy;
+      const s1 = score(e1), s2 = score(e2);
+      const useFirst = Math.abs(s1) >= Math.abs(s2);
+      _tan.copy(useFirst ? e1 : e2)
+        .multiplyScalar(((useFirst ? s1 : s2) >= 0 ? 1 : -1));
+      _crs.crossVectors(n, _tan);
+      const ax = Math.abs(_crs.x) > 0.5 ? 0 : Math.abs(_crs.y) > 0.5 ? 1 : 2;
+      const layer = gesture.pick.grid[ax];
+
+      const pivot = new THREE.Vector3();
+      pivot.setComponent(ax, gridPos(layer));
+      const axisUnit = AXIS_VEC[ax];
+
+      gesture.axis = ax;
+      gesture.layer = layer;
+      gesture.pivot = pivot;
+      gesture.axisUnit = axisUnit;
+      gesture.startRel = gesture.pick.point.clone().sub(pivot)
+        .addScaledVector(axisUnit, -gesture.pick.point.clone().sub(pivot).dot(axisUnit));
+      gesture.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, gesture.pick.point);
+
+      setSelection(ax, layer);
+      notePlayerActivity();
+      gesture.slice = beginSlice(ax, layer);
+      gesture.chosen = true;
+      gesture.theta = 0;
+      canvas.style.cursor = 'grabbing';
+    }
+
+    const p = planePoint(ev, gesture.plane);
+    if (p && gesture.slice) {
+      _relCur.copy(p).sub(gesture.pivot);
+      _relCur.addScaledVector(gesture.axisUnit, -_relCur.dot(gesture.axisUnit));
+      _crs.crossVectors(gesture.startRel, _relCur);
+      let ang = Math.atan2(_crs.dot(gesture.axisUnit), gesture.startRel.dot(_relCur));
+      ang = clamp(ang, -Math.PI / 2, Math.PI / 2);
+      gesture.theta = ang;
+      setSliceAngle(gesture.slice, ang);
+    }
+  }
+});
+
+function pointerEnd(ev) {
+  pointers.delete(ev.pointerId);
+  canvas.style.cursor = '';
+
+  if (gesture && gesture.kind === 'pinch') {
+    if (pointers.size === 1) {
+      const next = pointers.entries().next().value;
+      gesture = { kind: 'orbit', id: next[0], x: next[1].x, y: next[1].y };
+      cam.dragging = true;
+    } else {
+      gesture = null;
+      cam.dragging = false;
+    }
+    return;
+  }
+
+  if (!gesture || gesture.id !== ev.pointerId) {
+    if (pointers.size === 0) { gesture = null; cam.dragging = false; }
+    return;
+  }
+
+  const g = gesture;
+  gesture = null;
+  cam.dragging = false;
+
+  if (g.kind === 'twist' && g.chosen && g.slice) {
+    const th = g.theta;
+    if (Math.abs(th) > 0.235) {
+      const dir = Math.sign(th);
+      g.slice.pairs = computePairs(g.axis, g.layer, dir);
+      const dur = Math.max(120, 245 * (1 - Math.abs(th) / (Math.PI / 2)));
+      startTween(g.slice, th, dir * Math.PI / 2, dur, EASE_OUT, () => {
+        endSlice(g.slice, true);
+        undoStack.push({ axis: g.axis, layer: g.layer, dir });
+        afterPlayerMove();
+        updateUndoBtn();
+        pumpQueue();
+      });
+    } else {
+      startTween(g.slice, th, 0, 120, EASE_OUT, () => endSlice(g.slice, false));
+    }
+  }
+  updateHover(null);
+}
+
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', ev => {
+  if (gesture && gesture.kind === 'twist' && gesture.slice) {
+    endSlice(gesture.slice, false);
+  }
+  pointers.delete(ev.pointerId);
+  gesture = null;
+  cam.dragging = false;
+  canvas.style.cursor = '';
+  updateHover(null);
+});
+canvas.addEventListener('pointerleave', () => {
+  if (!gesture) { updateHover(null); canvas.style.cursor = ''; }
+});
+canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+
+canvas.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  if (ev.altKey) {
+    if (anim) return;
+    const hit = pickCube(ev);
+    if (hit) {
+      const layer = hit.grid[selAxis];
+      setSelection(selAxis, layer);
+      requestTurn(selAxis, layer, ev.deltaY > 0 ? -1 : 1);
+    }
+    return;
+  }
+  const delta = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+  const [zLo, zHi] = zoomLimits();
+  cam.targetRadius = clamp(cam.targetRadius * Math.exp(delta * 0.00115), zLo, zHi);
+}, { passive: false });
+
+/* ------------------------------------------------------------------ keyboard */
+addEventListener('keydown', ev => {
+  const t = ev.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  const k = ev.key;
+  if (k === 'Escape') { cancelGesture(); return; }
+
+  if (k === 'ArrowRight') { requestTurn(selAxis, selLayer, 1); ev.preventDefault(); }
+  else if (k === 'ArrowLeft') { requestTurn(selAxis, selLayer, -1); ev.preventDefault(); }
+  else if (k === 'ArrowUp') { setSelection(selAxis, (selLayer + 1) % N); updateHover(null); ev.preventDefault(); }
+  else if (k === 'ArrowDown') { setSelection(selAxis, (selLayer - 1 + N) % N); updateHover(null); ev.preventDefault(); }
+  else if (k === 'x' || k === 'X') setSelection(0, selLayer);
+  else if (k === 'y' || k === 'Y') setSelection(1, selLayer);
+  else if (k === 'z' || k === 'Z') setSelection(2, selLayer);
+  else if (k === 's' || k === 'S') scrambleState();
+  else if (k === 'Backspace') { doUndo(); ev.preventDefault(); }
+});
+
+/* --------------------------------------------------------------------- loop */
+let lastClock = 0;
+let lastGizmo = 0;
+
+function loop(now) {
+  requestAnimationFrame(loop);
+
+  if (anim) {
+    const t = clamp((now - anim.start) / anim.dur, 0, 1);
+    const e = anim.ease(t);
+    setSliceAngle(anim.slice, anim.from + (anim.to - anim.from) * e);
+    if (t >= 1) {
+      const s = anim.slice;
+      const cb = anim.onDone;
+      anim = null;
+      if (cb) cb(s);
+    }
+  }
+
+  if (!cam.dragging) {
+    if (Math.abs(cam.velAz) > 1e-5 || Math.abs(cam.velPol) > 1e-5) {
+      cam.az += cam.velAz;
+      cam.pol = clamp(cam.pol + cam.velPol, 0.06, Math.PI - 0.06);
+      cam.velAz *= 0.92;
+      cam.velPol *= 0.92;
+      if (Math.abs(cam.velAz) < 1e-5) cam.velAz = 0;
+      if (Math.abs(cam.velPol) < 1e-5) cam.velPol = 0;
+    }
+  }
+  cam.radius += (cam.targetRadius - cam.radius) * 0.15;
+  cam.pan.lerp(cam.panTarget, 0.16);
+  updateCamera();
+
+  if (timerRunning && now - lastClock > 80) {
+    lastClock = now;
+    updateClock();
+  }
+  if (!anim && selectionMaterial) {
+    selectionMaterial.opacity = 0.72 + 0.10 * Math.sin(now * 0.0042);
+  }
+  if (now - lastGizmo > 32) {
+    lastGizmo = now;
+    drawGizmo();
+  }
+
+  renderer.render(scene, camera);
+}
+
+addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h);
+  sizeGizmo();
+  const [zLo, zHi] = zoomLimits();
+  cam.targetRadius = clamp(cam.targetRadius, zLo, zHi);
+});
+
+/* ------------------------------------------------------------------ startup */
+const startSize = (() => {
+  const v = parseInt(new URLSearchParams(location.search).get('size'), 10);
+  return SIZE_OPTIONS.includes(v) ? v : 3;
+})();
+
+if (window.matchMedia('(max-width: 1180px)').matches) closePanel();
+else openPanel();
+
+cam.targetRadius = idealRadius();
+cam.radius = cam.targetRadius * 1.18;
+
+sizeSelect.value = String(startSize);
+buildCube(startSize);
+updateCamera();
+renderer.compile(scene, camera);
+requestAnimationFrame(loop);
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    hideLoader();
+    window.__cubeReady = true;
+  });
+});
+
+/* Debug / automation hook (safe to ignore) */
+window.__cube = {
+  get N() { return N; },
+  get state() { return state; },
+  get moves() { return moves; },
+  get anim() { return anim; },
+  get selAxis() { return selAxis; },
+  get selLayer() { return selLayer; },
+  get cam() { return cam; },
+  get camera() { return camera; },
+  computePairs, permuteState, isSolved, rotateAnimated, requestTurn,
+  setSelection, scrambleState, resetCube, buildCube, refreshAllColors,
+};
+
+</script>
+</body>
+</html>
