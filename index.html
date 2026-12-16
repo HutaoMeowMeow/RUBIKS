@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -410,10 +410,11 @@
     #panel{
       top:auto;bottom:10px;left:10px;right:10px;width:auto;max-height:64dvh;
       border-radius:18px;transform-origin:bottom center;
+      background:linear-gradient(180deg,rgba(17,23,34,.97) 0%,rgba(8,11,17,.98) 100%);
     }
     #panel:not(.open){transform:translateY(calc(100% + 24px)) scale(.99);}
     .panelHead{padding:12px 12px 11px 15px;}
-    .panelBody{padding:0 14px 14px;}
+    .panelBody{padding:0 14px 16px;}
 
     #dock{
       bottom:14px;gap:3px;padding:5px;border-radius:14px;
@@ -731,7 +732,7 @@ if (roomEnv.dispose) roomEnv.dispose();
 pmrem.dispose();
 
 /* ----------------------------------------------------------------- lighting */
-scene.add(new THREE.HemisphereLight(0xe6eeff, 0x0a0d13, 0.42));
+scene.add(new THREE.HemisphereLight(0xe6eeff, 0x1a2330, 0.52));
 const keyLight = new THREE.DirectionalLight(0xfff2e0, 2.25);
 keyLight.position.set(9, 22, 11);
 keyLight.castShadow = true;
@@ -754,6 +755,11 @@ scene.add(fillLight);
 const rimLight = new THREE.DirectionalLight(0xffd9a3, 0.95);
 rimLight.position.set(-7, 11, -16);
 scene.add(rimLight);
+
+/* Soft bounce from the studio floor so the underside never reads as a void. */
+const bounceLight = new THREE.DirectionalLight(0x9db8e0, 0.5);
+bounceLight.position.set(3, -12, 7);
+scene.add(bounceLight);
 
 /* Soft studio contact shadow (in addition to the real shadow map) */
 const blobTex = makeShadowTexture(256);
@@ -1035,6 +1041,7 @@ function buildCube(n) {
   hoverLayer = null;
 
   N = n;
+  applyPixelRatio();
   cell = SIZE / N;
   hasCubelets = N <= 32;
   const detailed = N <= 24;
@@ -2266,11 +2273,17 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
+/* Keep the stress-test sizes fill-rate friendly: above 32x32 the on-screen
+   stickers are already sub-pixel, so a retina buffer buys nothing but cost. */
+function applyPixelRatio() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, N > 32 ? 1 : 2));
+}
+
 addEventListener('resize', () => {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  applyPixelRatio();
   renderer.setSize(w, h);
   sizeGizmo();
   const [zLo, zHi] = zoomLimits();
